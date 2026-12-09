@@ -1,64 +1,70 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { MapPin } from 'lucide-react';
-import { apiFetch } from '../lib/api';
-import { Button, Input } from './ui/Primitives';
+import React, { useMemo, useState } from 'react';
+import { MapPin, RotateCcw } from 'lucide-react';
+import { searchCities } from '@shared/cities';
 import type { BirthProfileInput } from '@shared/types';
+import { Button, Input } from './ui/Primitives';
 
 export function BirthProfileForm({
+  initialProfile,
   onSubmit,
-  submitLabel = 'Calculate & Save Profile',
-  isSubmitting = false,
+  onReset,
+  submitLabel = 'Generate Kundli',
+  showRememberOption = false,
+  rememberOnDevice = false,
+  onToggleRemember,
 }: {
-  onSubmit: (data: BirthProfileInput) => Promise<void> | void;
+  initialProfile?: BirthProfileInput | null;
+  onSubmit: (data: BirthProfileInput) => void;
+  onReset?: () => void;
   submitLabel?: string;
-  isSubmitting?: boolean;
+  showRememberOption?: boolean;
+  rememberOnDevice?: boolean;
+  onToggleRemember?: (val: boolean) => void;
 }) {
-  const [fullName, setFullName] = useState('');
-  const [gender, setGender] = useState<'male' | 'female' | 'other' | 'unspecified'>('unspecified');
-  const [birthDate, setBirthDate] = useState('1995-08-15');
-  const [birthTime, setBirthTime] = useState('08:30');
-  const [birthTimeUnknown, setBirthTimeUnknown] = useState(false);
-  const [cityQuery, setCityQuery] = useState('New Delhi');
+  const [fullName, setFullName] = useState(initialProfile?.fullName ?? '');
+  const [birthDate, setBirthDate] = useState(initialProfile?.birthDate ?? '1995-08-15');
+  const [birthTime, setBirthTime] = useState(initialProfile?.birthTime ?? '08:30');
+  const [birthTimeUnknown, setBirthTimeUnknown] = useState(initialProfile?.birthTimeUnknown ?? false);
+  const [cityQuery, setCityQuery] = useState(initialProfile?.birthplace?.split(',')[0] ?? 'New Delhi');
   const [selectedPlace, setSelectedPlace] = useState({
-    birthplace: 'New Delhi, India',
-    latitude: 28.6139,
-    longitude: 77.209,
-    timezone: 'Asia/Kolkata',
+    birthplace: initialProfile?.birthplace ?? 'New Delhi, India',
+    latitude: initialProfile?.latitude ?? 28.6139,
+    longitude: initialProfile?.longitude ?? 77.209,
+    timezone: initialProfile?.timezone ?? 'Asia/Kolkata',
   });
-  const [isPrimary, setIsPrimary] = useState(true);
   const [error, setError] = useState('');
 
-  const { data: geoData } = useQuery({
-    queryKey: ['geo', cityQuery],
-    queryFn: () => apiFetch<{ locations: any[] }>(`/api/geo/search?q=${encodeURIComponent(cityQuery)}`),
-    enabled: cityQuery.trim().length >= 1,
-  });
+  const matchingCities = useMemo(() => searchCities(cityQuery), [cityQuery]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (fullName.trim().length < 2) {
-      setError('Please enter a full name (at least 2 characters).');
+    const parsedDate = new Date(birthDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || Number.isNaN(parsedDate.getTime())) {
+      setError('Please enter a valid date of birth.');
       return;
     }
-    try {
-      await onSubmit({
-        fullName: fullName.trim(),
-        gender,
-        birthDate,
-        birthTime: birthTimeUnknown ? null : birthTime,
-        birthTimeUnknown,
-        birthTimeAccuracy: birthTimeUnknown ? 'unknown' : 'exact',
-        birthplace: selectedPlace.birthplace,
-        latitude: selectedPlace.latitude,
-        longitude: selectedPlace.longitude,
-        timezone: selectedPlace.timezone,
-        isPrimary,
-      });
-    } catch (err: any) {
-      setError(err?.message ?? 'Failed to save birth profile');
+    if (parsedDate.getFullYear() < 1900 || parsedDate.getFullYear() > 2100) {
+      setError('Date of birth must be between 1900 and 2100.');
+      return;
     }
+    if (!birthTimeUnknown && !/^\d{2}:\d{2}(:\d{2})?$/.test(birthTime)) {
+      setError('Please enter a valid birth time or select "Unknown birth time".');
+      return;
+    }
+
+    onSubmit({
+      fullName: fullName.trim(),
+      gender: 'unspecified',
+      birthDate,
+      birthTime: birthTimeUnknown ? null : birthTime,
+      birthTimeUnknown,
+      birthTimeAccuracy: birthTimeUnknown ? 'unknown' : 'exact',
+      birthplace: selectedPlace.birthplace,
+      latitude: selectedPlace.latitude,
+      longitude: selectedPlace.longitude,
+      timezone: selectedPlace.timezone,
+    });
   };
 
   return (
@@ -69,114 +75,112 @@ export function BirthProfileForm({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Input
-          label="Full Name"
+          label="Full Name (optional)"
           placeholder="e.g., Aarav Sharma"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
-          required
         />
-        <label className="block space-y-1.5">
-          <span className="block text-xs font-medium uppercase tracking-wider text-slate-300">Gender</span>
-          <select
-            value={gender}
-            onChange={(e) => setGender(e.target.value as any)}
-            className="w-full rounded-xl border border-slate-700/80 bg-cosmic-950/70 px-3.5 py-2.5 text-sm text-slate-100 focus:border-gold-500 focus:outline-none"
-          >
-            <option value="unspecified">Prefer not to say</option>
-            <option value="female">Female</option>
-            <option value="male">Male</option>
-            <option value="other">Other</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label="Date of Birth"
           type="date"
+          min="1900-01-01"
+          max="2100-12-31"
           value={birthDate}
           onChange={(e) => setBirthDate(e.target.value)}
           required
         />
         <div>
           <Input
-            label="Exact Birth Time"
+            label="Birth Time"
             type="time"
             value={birthTime}
             disabled={birthTimeUnknown}
             onChange={(e) => setBirthTime(e.target.value)}
             required={!birthTimeUnknown}
           />
-          <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+          <label className="mt-2 flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={birthTimeUnknown}
               onChange={(e) => setBirthTimeUnknown(e.target.checked)}
               className="rounded border-slate-600 bg-cosmic-950 text-gold-500"
             />
-            Birth time is unknown (Ascendant & houses will be omitted)
+            Unknown birth time
           </label>
         </div>
       </div>
 
+      {birthTimeUnknown && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+          Without an exact birth time, Ascendant (Lagna), house placements, and Manglik analysis cannot be reliably
+          determined and will be omitted rather than guessed.
+        </div>
+      )}
+
       <div className="space-y-2">
         <Input
-          label="Birthplace City Search"
-          placeholder="Search city (e.g., Mumbai, Delhi, Bengaluru, London)"
+          label="Birthplace (City / Country)"
+          placeholder="Type a city (e.g., Mumbai, Delhi, Bengaluru, London, New York)"
           value={cityQuery}
           onChange={(e) => setCityQuery(e.target.value)}
         />
-        {geoData?.locations && geoData.locations.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {geoData.locations.slice(0, 6).map((loc) => {
-              const label = `${loc.city}, ${loc.country}`;
-              const active = selectedPlace.birthplace === label;
-              return (
-                <button
-                  type="button"
-                  key={loc.id}
-                  onClick={() =>
-                    setSelectedPlace({
-                      birthplace: label,
-                      latitude: loc.latitude,
-                      longitude: loc.longitude,
-                      timezone: loc.timezone,
-                    })
-                  }
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs transition ${
-                    active
-                      ? 'border-gold-400 bg-gold-500/20 text-gold-300'
-                      : 'border-slate-700 bg-cosmic-950/60 text-slate-300 hover:border-gold-500/40'
-                  }`}
-                >
-                  <MapPin className="h-3 w-3" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {matchingCities.slice(0, 8).map((loc) => {
+            const label = `${loc.city}, ${loc.country}`;
+            const active = selectedPlace.birthplace === label;
+            return (
+              <button
+                type="button"
+                key={loc.id}
+                onClick={() =>
+                  setSelectedPlace({
+                    birthplace: label,
+                    latitude: loc.latitude,
+                    longitude: loc.longitude,
+                    timezone: loc.timezone,
+                  })
+                }
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs transition ${
+                  active
+                    ? 'border-gold-400 bg-gold-500/20 text-gold-300'
+                    : 'border-slate-700 bg-cosmic-950/60 text-slate-300 hover:border-gold-500/40'
+                }`}
+              >
+                <MapPin className="h-3 w-3" />
+                {loc.city}, {loc.country}
+              </button>
+            );
+          })}
+        </div>
         <div className="text-xs text-slate-400">
-          Selected: <span className="text-slate-200">{selectedPlace.birthplace}</span> ({selectedPlace.latitude.toFixed(4)},{' '}
-          {selectedPlace.longitude.toFixed(4)} • {selectedPlace.timezone})
+          Selected: <span className="text-slate-200 font-medium">{selectedPlace.birthplace}</span> (
+          {selectedPlace.latitude.toFixed(4)}, {selectedPlace.longitude.toFixed(4)} • {selectedPlace.timezone})
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-xs text-slate-300">
-        <input
-          type="checkbox"
-          checked={isPrimary}
-          onChange={(e) => setIsPrimary(e.target.checked)}
-          className="rounded border-slate-600 bg-cosmic-950 text-gold-500"
-        />
-        Set as primary birth profile for AI Astrologer & Horoscope personalisation
-      </label>
+      {showRememberOption && onToggleRemember && (
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={rememberOnDevice}
+            onChange={(e) => onToggleRemember(e.target.checked)}
+            className="rounded border-slate-600 bg-cosmic-950 text-gold-500"
+          />
+          Remember on this device (optional local browser storage — off by default)
+        </label>
+      )}
 
-      <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-        {isSubmitting ? 'Calculating...' : submitLabel}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        <Button type="submit">{submitLabel}</Button>
+        {onReset && (
+          <Button type="button" variant="ghost" onClick={onReset}>
+            <RotateCcw className="h-4 w-4" />
+            Clear Data
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

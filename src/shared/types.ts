@@ -1,13 +1,11 @@
 import { z } from 'zod';
 
-export type UserRole = 'user' | 'astrologer' | 'admin' | 'super_admin';
-
 export type AyanamshaType = 'lahiri' | 'raman' | 'kp';
 export type HouseSystemType = 'whole_sign' | 'equal';
 export type ChartStyle = 'north' | 'south';
 
 export const BirthProfileInputSchema = z.object({
-  fullName: z.string().min(2).max(120),
+  fullName: z.string().max(120).optional().default(''),
   gender: z.enum(['male', 'female', 'other', 'unspecified']).default('unspecified'),
   birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD'),
   birthTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).nullable().optional(),
@@ -17,7 +15,6 @@ export const BirthProfileInputSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   timezone: z.string().min(2).max(80),
-  isPrimary: z.boolean().default(false),
 });
 
 export type BirthProfileInput = z.infer<typeof BirthProfileInputSchema>;
@@ -37,6 +34,21 @@ export interface PlanetaryPlacement {
   dignity: 'Exalted' | 'Own' | 'Friendly' | 'Neutral' | 'Enemy' | 'Debilitated';
   navamsaSign: string;
   navamsaSignIndex: number;
+}
+
+export interface PlanetaryAspect {
+  fromPlanet: string;
+  fromHouse: number | null;
+  toHouse: number | null;
+  toSign: string;
+  aspectType: string;
+  aspectingPlanets: string[];
+}
+
+export interface YogaCombination {
+  name: string;
+  description: string;
+  planets: string[];
 }
 
 export interface DashaPeriod {
@@ -76,6 +88,8 @@ export interface ChartResult {
   janmaPada: number;
   placements: PlanetaryPlacement[];
   conjunctions: Array<{ house: number | null; sign: string; planets: string[] }>;
+  aspects: PlanetaryAspect[];
+  yogas: YogaCombination[];
   manglik: {
     isManglik: boolean;
     severity: 'None' | 'Low' | 'Moderate' | 'High' | 'Unavailable';
@@ -117,6 +131,8 @@ export interface PanchangResult {
   karana: string;
   sunrise: string;
   sunset: string;
+  moonrise: string;
+  moonset: string;
   rahuKaal: string;
   abhijitMuhurta: string;
   moonSign: string;

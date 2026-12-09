@@ -170,3 +170,28 @@ export function computeSunriseSunset(
     sunsetDate: set ? set.date : null,
   };
 }
+
+export function computeMoonriseMoonset(
+  dateStr: string,
+  latitude: number,
+  longitude: number,
+  timezone: string
+): { moonrise: string; moonset: string } {
+  const observer = new Astronomy.Observer(latitude, longitude, 0);
+  const midnightUtc = localDateTimeToUtc(dateStr, '00:00:00', timezone);
+  const rise = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, +1, midnightUtc, 1);
+  const set = Astronomy.SearchRiseSet(Astronomy.Body.Moon, observer, -1, midnightUtc, 1);
+
+  const fmt = new Intl.DateTimeFormat('en-IN', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  return {
+    moonrise: rise ? fmt.format(rise.date) : '—',
+    moonset: set ? fmt.format(set.date) : '—',
+  };
+}

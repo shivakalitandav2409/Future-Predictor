@@ -1,5 +1,6 @@
 import type { PanchangResult } from '../shared/types';
 import {
+  computeMoonriseMoonset,
   computeSunriseSunset,
   computeTropicalPositions,
   localDateTimeToUtc,
@@ -49,6 +50,12 @@ export function calculatePanchang(
   timezone: string
 ): PanchangResult {
   const { sunrise, sunset, sunriseDate, sunsetDate } = computeSunriseSunset(
+    dateStr,
+    latitude,
+    longitude,
+    timezone
+  );
+  const { moonrise, moonset } = computeMoonriseMoonset(
     dateStr,
     latitude,
     longitude,
@@ -115,6 +122,8 @@ export function calculatePanchang(
     karana,
     sunrise,
     sunset,
+    moonrise,
+    moonset,
     rahuKaal,
     abhijitMuhurta,
     moonSign: getSignInfo(moonSid).sign,

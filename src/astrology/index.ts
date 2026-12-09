@@ -11,6 +11,7 @@ import {
   localDateTimeToUtc,
 } from './astronomy';
 import { calculateVimshottariDasha, getActiveDasha } from './dasha';
+import { computePlanetaryAspects, detectClassicalYogas } from './interpretations';
 import { computeTropicalAscendant, getHousePlacement, getNavamsaSign } from './houses';
 import { getNakshatraInfo } from './nakshatra';
 import {
@@ -24,6 +25,12 @@ import {
 export { calculateGunaMilan } from './compatibility';
 export { calculatePanchang } from './panchang';
 export { ZODIAC_SIGNS, SIGN_SANSKRIT } from './vedic';
+export {
+  RASHI_PROFILES,
+  HOUSE_MEANINGS,
+  PLANET_MEANINGS,
+  generateRuleBasedInterpretation,
+} from './interpretations';
 
 export interface CalculateKundliOptions {
   ayanamsha?: AyanamshaType;
@@ -158,6 +165,8 @@ export function calculateKundli(
 
   const vimshottariDasha = calculateVimshottariDasha(moon.longitude, utcDate);
   const activeDasha = getActiveDasha(vimshottariDasha, options.targetDateForDasha);
+  const aspects = computePlanetaryAspects(placements);
+  const yogas = detectClassicalYogas(placements);
 
   return {
     meta: {
@@ -180,6 +189,8 @@ export function calculateKundli(
     janmaPada: moon.pada,
     placements,
     conjunctions,
+    aspects,
+    yogas,
     manglik,
     vimshottariDasha,
     activeDasha,

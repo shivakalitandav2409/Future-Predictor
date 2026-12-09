@@ -14,7 +14,6 @@ const PLANET_ABBR: Record<string, string> = {
 
 const SIGN_ABBR = ['Ar', 'Ta', 'Ge', 'Ca', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'];
 
-// North Indian diamond chart house center coordinates (in 400x400 viewBox)
 const NORTH_HOUSE_POS: Record<number, { x: number; y: number; signY: number }> = {
   1: { x: 200, y: 100, signY: 62 },
   2: { x: 105, y: 48, signY: 26 },
@@ -30,20 +29,19 @@ const NORTH_HOUSE_POS: Record<number, { x: number; y: number; signY: number }> =
   12: { x: 295, y: 48, signY: 26 },
 };
 
-// South Indian fixed sign grid (4x4 outer ring, signIndex 0=Aries..11=Pisces)
 const SOUTH_SIGN_CELL: Record<number, { col: number; row: number }> = {
-  11: { col: 0, row: 0 }, // Pisces
-  0: { col: 1, row: 0 }, // Aries
-  1: { col: 2, row: 0 }, // Taurus
-  2: { col: 3, row: 0 }, // Gemini
-  3: { col: 3, row: 1 }, // Cancer
-  4: { col: 3, row: 2 }, // Leo
-  5: { col: 3, row: 3 }, // Virgo
-  6: { col: 2, row: 3 }, // Libra
-  7: { col: 1, row: 3 }, // Scorpio
-  8: { col: 0, row: 3 }, // Sagittarius
-  9: { col: 0, row: 2 }, // Capricorn
-  10: { col: 0, row: 1 }, // Aquarius
+  11: { col: 0, row: 0 },
+  0: { col: 1, row: 0 },
+  1: { col: 2, row: 0 },
+  2: { col: 3, row: 0 },
+  3: { col: 3, row: 1 },
+  4: { col: 3, row: 2 },
+  5: { col: 3, row: 3 },
+  6: { col: 2, row: 3 },
+  7: { col: 1, row: 3 },
+  8: { col: 0, row: 3 },
+  9: { col: 0, row: 2 },
+  10: { col: 0, row: 1 },
 };
 
 export function KundliChartSvg({
@@ -51,11 +49,17 @@ export function KundliChartSvg({
   style,
   useNavamsa = false,
   title,
+  selectedHouse,
+  onSelectHouse,
+  onSelectPlanet,
 }: {
   chart: ChartResult;
   style: ChartStyle;
   useNavamsa?: boolean;
   title?: string;
+  selectedHouse?: number | null;
+  onSelectHouse?: (house: number) => void;
+  onSelectPlanet?: (planet: string) => void;
 }) {
   const ascIndex = chart.ascendant?.signIndex ?? 0;
 
@@ -63,33 +67,42 @@ export function KundliChartSvg({
     `${PLANET_ABBR[p.planet] ?? p.planet.slice(0, 2)}${p.isRetrograde ? '(R)' : ''}`;
 
   if (style === 'south') {
-    const planetsBySign = new Map<number, string[]>();
+    const planetsBySign = new Map<number, ChartResult['placements']>();
     for (const p of chart.placements) {
       const idx = useNavamsa ? p.navamsaSignIndex : p.signIndex;
       const list = planetsBySign.get(idx) ?? [];
-      list.push(formatPlanet(p));
+      list.push(p);
       planetsBySign.set(idx, list);
     }
 
     return (
       <div className="flex flex-col items-center">
         {title && <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold-300">{title}</div>}
-        <svg viewBox="0 0 400 400" className="w-full max-w-[360px] rounded-xl border border-gold-500/30 bg-cosmic-950/90">
+        <svg viewBox="0 0 400 400" className="w-full max-w-[360px] rounded-xl border border-gold-500/30 bg-[#050816]/90">
           {Object.entries(SOUTH_SIGN_CELL).map(([sIdxStr, { col, row }]) => {
             const sIdx = Number(sIdxStr);
             const x = col * 100;
             const y = row * 100;
+            const houseNum = ((sIdx - ascIndex + 12) % 12) + 1;
             const isAsc = !useNavamsa && chart.ascendant && sIdx === ascIndex;
+            const isSelected = selectedHouse === houseNum;
             const planets = planetsBySign.get(sIdx) ?? [];
 
             return (
-              <g key={sIdx}>
+              <g
+                key={sIdx}
+                className="cursor-pointer"
+                onClick={() => {
+                  onSelectHouse?.(houseNum);
+                  if (planets[0]) onSelectPlanet?.(planets[0].planet);
+                }}
+              >
                 <rect
                   x={x}
                   y={y}
                   width={100}
                   height={100}
-                  fill={isAsc ? 'rgba(212,175,55,0.12)' : 'transparent'}
+                  fill={isSelected ? 'rgba(212,175,55,0.22)' : isAsc ? 'rgba(212,175,55,0.12)' : 'transparent'}
                   stroke="rgba(212,175,55,0.45)"
                   strokeWidth="1.2"
                 />
@@ -102,21 +115,21 @@ export function KundliChartSvg({
                   </text>
                 )}
                 <text x={x + 50} y={y + 54} textAnchor="middle" fill="#f8fafc" fontSize="13" fontWeight="600">
-                  {planets.slice(0, 3).join(' ')}
+                  {planets.slice(0, 3).map(formatPlanet).join(' ')}
                 </text>
                 {planets.length > 3 && (
                   <text x={x + 50} y={y + 74} textAnchor="middle" fill="#f8fafc" fontSize="13" fontWeight="600">
-                    {planets.slice(3).join(' ')}
+                    {planets.slice(3).map(formatPlanet).join(' ')}
                   </text>
                 )}
               </g>
             );
           })}
-          <rect x={100} y={100} width={200} height={200} fill="rgba(6,9,25,0.9)" stroke="rgba(212,175,55,0.45)" strokeWidth="1.2" />
+          <rect x={100} y={100} width={200} height={200} fill="rgba(5,8,22,0.92)" stroke="rgba(212,175,55,0.45)" strokeWidth="1.2" />
           <text x={200} y={192} textAnchor="middle" fill="#f3d06b" fontSize="16" fontWeight="700">
             {useNavamsa ? 'Navamsa (D9)' : 'Rashi (D1)'}
           </text>
-          <text x={200} y={216} textAnchor="middle" fill="#94a3b8" fontSize="12">
+          <text x={200} y={216} textAnchor="middle" fill="#94a3b8" fontSize="11.5">
             {chart.ascendant ? `Lagna: ${chart.ascendant.sign}` : 'Moon Chart (Time Unknown)'}
           </text>
         </svg>
@@ -124,43 +137,53 @@ export function KundliChartSvg({
     );
   }
 
-  // North Indian Diamond Chart
-  const planetsByHouse = new Map<number, string[]>();
+  const planetsByHouse = new Map<number, ChartResult['placements']>();
   for (const p of chart.placements) {
     const sIdx = useNavamsa ? p.navamsaSignIndex : p.signIndex;
     const h = ((sIdx - ascIndex + 12) % 12) + 1;
     const list = planetsByHouse.get(h) ?? [];
-    list.push(formatPlanet(p));
+    list.push(p);
     planetsByHouse.set(h, list);
   }
 
   return (
     <div className="flex flex-col items-center">
       {title && <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-gold-300">{title}</div>}
-      <svg viewBox="0 0 400 400" className="w-full max-w-[360px] rounded-xl border border-gold-500/30 bg-cosmic-950/90">
-        {/* Outer frame */}
+      <svg viewBox="0 0 400 400" className="w-full max-w-[360px] rounded-xl border border-gold-500/30 bg-[#050816]/90">
         <rect x="4" y="4" width="392" height="392" fill="none" stroke="rgba(212,175,55,0.55)" strokeWidth="1.5" />
-        {/* Diagonals */}
         <line x1="4" y1="4" x2="396" y2="396" stroke="rgba(212,175,55,0.45)" strokeWidth="1.2" />
         <line x1="396" y1="4" x2="4" y2="396" stroke="rgba(212,175,55,0.45)" strokeWidth="1.2" />
-        {/* Inner diamond */}
         <polygon points="200,4 396,200 200,396 4,200" fill="none" stroke="rgba(212,175,55,0.55)" strokeWidth="1.4" />
 
         {Array.from({ length: 12 }, (_, i) => i + 1).map((house) => {
           const pos = NORTH_HOUSE_POS[house];
           const signIdx = (ascIndex + house - 1) % 12;
           const planets = planetsByHouse.get(house) ?? [];
+          const isSelected = selectedHouse === house;
           return (
-            <g key={house}>
+            <g
+              key={house}
+              className="cursor-pointer"
+              onClick={() => {
+                onSelectHouse?.(house);
+                if (planets[0]) onSelectPlanet?.(planets[0].planet);
+              }}
+            >
+              <circle
+                cx={pos.x}
+                cy={pos.y - 6}
+                r={26}
+                fill={isSelected ? 'rgba(212,175,55,0.18)' : 'transparent'}
+              />
               <text x={pos.x} y={pos.signY} textAnchor="middle" fill="#d4af37" fontSize="11" fontWeight="600">
                 {signIdx + 1} ({SIGN_ABBR[signIdx]})
               </text>
               <text x={pos.x} y={pos.y} textAnchor="middle" fill="#f8fafc" fontSize="12.5" fontWeight="600">
-                {planets.slice(0, 3).join(' ')}
+                {planets.slice(0, 3).map(formatPlanet).join(' ')}
               </text>
               {planets.length > 3 && (
                 <text x={pos.x} y={pos.y + 16} textAnchor="middle" fill="#f8fafc" fontSize="12.5" fontWeight="600">
-                  {planets.slice(3).join(' ')}
+                  {planets.slice(3).map(formatPlanet).join(' ')}
                 </text>
               )}
             </g>
